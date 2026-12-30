@@ -1,0 +1,67 @@
+name: Automated Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        run: QT_QPA_PLATFORM=offscreen pytest -v
+
+      - name: Extract version
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.REPO_PAT }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: VaultLock Local v${{ steps.version.outputs.version }}
+          body: |
+            # VaultLock Local v${{ steps.version.outputs.version }}
+
+            Local secure password vault desktop app.
+
+            ## What's included
+            - AES-256 encryption via Fernet (PBKDF2-HMAC-SHA256 key derivation)
+            - PyQt6 desktop GUI with custom icon
+            - Master-password vault (.enc file)
+            - pytest test suite
+            - Automated GitHub releases via this workflow
+
+            ## Installation
+            ```bash
+            git clone https://github.com/${{ github.repository }}.git
+            cd vaultlock-local
+            pip install -r requirements.txt
+            QT_QPA_PLATFORM=offscreen python vaultlock.py
+            ```
+
+            ## Usage
+            1. Run `python vaultlock.py`.
+            2. Enter your master password to unlock/create `vault.enc`.
+            3. Add, edit, delete, and save password entries locally.
+            draft: false
+          prerelease: false
